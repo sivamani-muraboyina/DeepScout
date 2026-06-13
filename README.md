@@ -7,13 +7,13 @@
 ![Groq](https://img.shields.io/badge/LLM-Groq%20LLaMA%203.3-orange)
 ![Streamlit](https://img.shields.io/badge/Streamlit-1.32+-red)
 ![Tavily](https://img.shields.io/badge/Search-Tavily%20API-green)
-[![Live Demo](https://img.shields.io/badge/🚀%20Live%20Demo-Streamlit-FF4B4B?style=flat)](https://deepscout-yourname.streamlit.app)
+[![Live Demo](https://img.shields.io/badge/🚀%20Live%20Demo-Streamlit-FF4B4B?style=flat)](https://deepscout-by-siva.streamlit.app)
 
 ---
 
 ## 🚀 Live Demo
 
-**[https://deepscout-yourname.streamlit.app](https://deepscout-yourname.streamlit.app)**
+**[https://deepscout-by-siva.streamlit.app](https://deepscout-by-siva.streamlit.app)**
 
 > No setup needed — type any research topic and get a cited report in seconds.
 
@@ -21,7 +21,7 @@
 
 ## 👔 For Recruiters — Try It in 60 Seconds
 
-1. Open **[https://deepscout-yourname.streamlit.app](https://deepscout-yourname.streamlit.app)**
+1. Open **[https://deepscout-by-siva.streamlit.app](https://deepscout-by-siva.streamlit.app)**
 2. Type any topic — *"Future of electric vehicles in India"* or *"Impact of AI on healthcare"*
 3. Pick an output mode — Summary, Deep Dive, or Bullet Points
 4. Watch the agent think step-by-step, then read your cited report
@@ -62,107 +62,49 @@
 
 ## 🏗️ Architecture
 
-### System Overview
+### System Architecture
+![System Architecture](screenshots/architecture.png)
 
 ```
-User Query
-    │
-    ▼
-┌─────────────────────────────────────────────────────────┐
-│                      DeepScout                          │
-│                                                         │
-│  ┌──────────┐    ┌──────────┐    ┌──────────────────┐  │
-│  │  Refine  │───▶│  Search  │───▶│   Synthesize     │  │
-│  │  Query   │    │   Web    │    │   + Cite Report  │  │
-│  └──────────┘    └──────────┘    └──────────────────┘  │
-│       │               │                   │             │
-│  Decompose       Tavily API          Groq LLM           │
-│  into 3-4       per sub-q          (Llama 3.3 70B)     │
-│  sub-questions  Score sources                           │
-└─────────────────────────────────────────────────────────┘
-    │
-    ▼
-Structured Report → Export (PDF / MD) → Save to History
-    │
-    ▼
-Conversational Follow-up (with memory context)
+User browser → Streamlit (port 8501)
+                    │
+                    ▼
+          LangGraph Agent
+          ┌─────────────────────┐
+          │  [1] Refine query   │ ← Groq (decompose)
+          │  [2] Search web     │ ← Tavily API
+          │  [3] Synthesize     │ ← Groq (report)
+          │  [4] Follow-up      │ ← Groq (memory)
+          └─────────────────────┘
+                    │
+          ┌─────────┴──────────┐
+          ▼                    ▼
+      Groq API           Tavily API
+   (LLaMA 3.3 70B)   (web search)
 ```
 
 ### LangGraph State Machine
+![LangGraph State Machine](screenshots/state_machine.png)
 
 ```
-                    ┌─────────────────┐
-                    │   START (input) │
-                    └────────┬────────┘
-                             │
-              ┌──────────────┴──────────────┐
-              │     route_after_start()      │
-              │     is_followup?             │
-              └──────┬───────────────┬───────┘
-                     │ No            │ Yes
-                     ▼               ▼
-            ┌────────────┐  ┌────────────────┐
-            │   refine   │  │    followup    │
-            │ (decompose │  │ (search new +  │
-            │   query)   │  │  answer with   │
-            └─────┬──────┘  │   context)     │
-                  │         └───────┬────────┘
-                  ▼                 │
-          ┌──────────────┐          │
-          │    search    │          │
-          │ (Tavily × N) │          │
-          └──────┬───────┘          │
-                 │                  │
-                 ▼                  │
-        ┌────────────────┐          │
-        │  synthesize    │          │
-        │  (LLM report)  │          │
-        └───────┬────────┘          │
-                └────────┬──────────┘
-                         ▼
-                      ┌──────┐
-                      │  END │
-                      └──────┘
+START
+  │
+  ▼
+route_after_start()
+  ├── new query → refine → search → synthesize → END
+  └── follow-up → followup node (with memory context) → END
 ```
 
 ### Research Pipeline
+![Research Pipeline](screenshots/pipeline.png)
 
 ```
-Input Query
-    │
-    ▼
-[1] Query Refiner (Groq)
-    ├── Clear query → 3-4 sub-questions
-    └── Vague query → 3 refined suggestions
-
-    │
-    ▼
-[2] Web Search (Tavily × sub-questions)
-    ├── Advanced search depth
-    ├── 4 results per sub-question
-    └── Deduplicated across searches
-
-    │
-    ▼
-[3] Credibility Scorer
-    ├── 🟢 High  — .gov, .edu, Reuters, BBC, Nature, arXiv
-    ├── 🟡 Medium — Wikipedia, Forbes, TechCrunch, GitHub
-    └── 🔴 Low   — Reddit, Quora, social media
-
-    │
-    ▼
-[4] Synthesizer (Groq)
-    ├── Summary mode     → 250-300 words
-    ├── Deep Dive mode   → 700-900 words with sections
-    └── Bullets mode     → 8-12 key points
-
-    │
-    ▼
-[5] Output
-    ├── Rendered report with inline citations
-    ├── Source credibility metrics panel
-    ├── PDF / Markdown export
-    └── Auto-saved to research history
+Input query
+  → [1] Query refiner (Groq) — decompose into sub-questions
+  → [2] Web search (Tavily × N) — deduplicated results
+  → [3] Credibility scorer — .gov/.edu/news vs blogs
+  → [4] Synthesizer (Groq) — cited report in chosen mode
+  → [5] Output — render + PDF/MD export + auto-save history
 ```
 
 ---
@@ -222,7 +164,7 @@ DeepScout/
 
 ### 1. Clone the repo
 ```bash
-git clone https://github.com/yourusername/DeepScout.git
+git clone https://github.com/sivamani-muraboyina/DeepScout.git
 cd DeepScout
 ```
 
@@ -291,14 +233,14 @@ TAVILY_API_KEY = "your_tavily_api_key_here"
 
 ```
 ## Deep Dive Report: Future of electric vehicles in India
-Generated on June 13, 2025 · 11 sources analyzed
+Generated on June 13, 2026 · 11 sources analyzed
 
 ### Overview
 India's electric vehicle market is experiencing rapid growth driven by government
-policy, rising fuel costs, and increased manufacturer investment... [Source: economictimes.com]
+policy, rising fuel costs, and increased manufacturer investment...
 
 ### Key Findings
-- The Indian EV market is projected to reach $150 billion by 2030 [Source: livemint.com]
+- The Indian EV market is projected to reach $150 billion by 2030
 - FAME III scheme allocates ₹500 billion in subsidies for two and three-wheelers...
 
 ### Key Sources
@@ -334,7 +276,7 @@ pib.gov.in · iea.org · economictimes.com · livemint.com
 
 ## 📬 Contact
 
-**Sivamani_Muraboyina**
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-0077B5?style=flat&logo=linkedin&logoColor=white)](https://linkedin.com/in/yourprofile)
-[![Email](https://img.shields.io/badge/Email-D14836?style=flat&logo=gmail&logoColor=white)](mailto:your@email.com)
-[![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat&logo=github&logoColor=white)](https://github.com/yourusername)
+**Sivamani Muraboyina**
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-0077B5?style=flat&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/sivamani-muraboyina-5873b52a7/)
+[![Email](https://img.shields.io/badge/Email-D14836?style=flat&logo=gmail&logoColor=white)](mailto:sivamani.m23@iiits.in)
+[![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat&logo=github&logoColor=white)](https://github.com/sivamani-muraboyina)
