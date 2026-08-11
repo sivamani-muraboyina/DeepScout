@@ -247,13 +247,7 @@ policy, rising fuel costs, and increased manufacturer investment...
 pib.gov.in · iea.org · economictimes.com · livemint.com
 ```
 
----
 
-## 📝 Resume Bullet
-
-> Built **DeepScout**, an autonomous AI research agent using LangGraph + Groq (Llama 3.3 70B) + Tavily — implements multi-step agentic search with query decomposition, source credibility scoring, conversation memory, and multi-format report export (PDF/Markdown); deployed on Streamlit Cloud
-
----
 
 ## 🛠️ Environment Variables
 
